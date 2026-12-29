@@ -20,13 +20,14 @@ export class AmberPuzzle {
   reset() {
     this.solved = false;
 
-    // 3 concentric rings; each has two opposite light-conducting channels (offset 0 and 4)
-    // plus a secondary prism branch on the middle ring.
+    // 3 concentric geared rings; each has teeth, gear ratio, and light-conducting channels.
     this.rings = [
       {
         radius: 145,
         thickness: 26,
-        step: 1,
+        teeth: 24,
+        angle: (1 / this.slots) * Math.PI * 2,
+        targetAngle: (1 / this.slots) * Math.PI * 2,
         channels: [0, 4],
         color: '#d97706',
         highlight: '#fbbf24',
@@ -34,7 +35,9 @@ export class AmberPuzzle {
       {
         radius: 105,
         thickness: 26,
-        step: 3,
+        teeth: 16,
+        angle: (3 / this.slots) * Math.PI * 2,
+        targetAngle: (3 / this.slots) * Math.PI * 2,
         channels: [0, 2, 4],
         color: '#b45309',
         highlight: '#fcd34d',
@@ -42,7 +45,9 @@ export class AmberPuzzle {
       {
         radius: 65,
         thickness: 24,
-        step: 2,
+        teeth: 8,
+        angle: (2 / this.slots) * Math.PI * 2,
+        targetAngle: (2 / this.slots) * Math.PI * 2,
         channels: [0, 4],
         color: '#92400e',
         highlight: '#fef08a',
@@ -65,12 +70,32 @@ export class AmberPuzzle {
   }
 
   /**
-   * Rotates a ring by `dir` slots (+1 clockwise, -1 counter-clockwise).
+   * Rotates a ring by `dir` slots (+1 clockwise, -1 counter-clockwise)
+   * and transfers counter-rotation to neighboring rings using gear ratios.
    */
   rotateRing(index, dir = 1) {
     const ring = this.rings[index];
     if (!ring) return;
-    ring.step = (ring.step + dir + this.slots) % this.slots;
+
+    const baseDelta = (dir / this.slots) * Math.PI * 2;
+    ring.targetAngle += baseDelta;
+
+    // Propagate outward (i - 1)
+    let prevDelta = baseDelta;
+    for (let i = index - 1; i >= 0; i--) {
+      const ratio = this.rings[i + 1].teeth / this.rings[i].teeth;
+      prevDelta = -prevDelta * ratio;
+      this.rings[i].targetAngle += prevDelta;
+    }
+
+    // Propagate inward (i + 1)
+    prevDelta = baseDelta;
+    for (let i = index + 1; i < this.rings.length; i++) {
+      const ratio = this.rings[i - 1].teeth / this.rings[i].teeth;
+      prevDelta = -prevDelta * ratio;
+      this.rings[i].targetAngle += prevDelta;
+    }
+
     this._evaluateBeams();
   }
 
@@ -95,14 +120,20 @@ export class AmberPuzzle {
   }
 
   _hasChannelAt(ring, slot) {
-    const normalized = ((slot - ring.step) % this.slots + this.slots) % this.slots;
+    const step = Math.round((ring.angle / (Math.PI * 2)) * this.slots);
+    const normalized = ((slot - step) % this.slots + this.slots) % this.slots;
     return ring.channels.includes(normalized);
   }
 
   /**
-   * Updates receiver activation animations and checks reflected sunlight beams.
+   * Updates ring gear animations, receiver activation animations, and reflected beams.
    */
   update(dt, reflectedBeams = []) {
+    const lerp = Math.min(1, dt * 12);
+    for (const ring of this.rings) {
+      ring.angle += (ring.targetAngle - ring.angle) * lerp;
+    }
+
     this._evaluateBeams(reflectedBeams);
 
     for (const rec of this.receivers) {
@@ -219,9 +250,24 @@ export class AmberPuzzle {
       ctx.arc(cx, cy, ring.radius + ring.thickness / 2, 0, Math.PI * 2);
       ctx.stroke();
 
+      // Gear teeth along outer rim
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ring.angle);
+      ctx.fillStyle = ring.color;
+      const outerR = ring.radius + ring.thickness / 2;
+      for (let t = 0; t < ring.teeth; t++) {
+        const a = (t / ring.teeth) * Math.PI * 2;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.fillRect(outerR - 2, -3, 6, 6);
+        ctx.restore();
+      }
+      ctx.restore();
+
       // Light-conducting channel notches
       for (const ch of ring.channels) {
-        const angle = this._slotAngle(ring.step + ch);
+        const angle = ring.angle + this._slotAngle(ch);
         const x1 = cx + Math.cos(angle) * (ring.radius - ring.thickness / 2);
         const y1 = cy + Math.sin(angle) * (ring.radius - ring.thickness / 2);
         const x2 = cx + Math.cos(angle) * (ring.radius + ring.thickness / 2);

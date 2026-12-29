@@ -26,36 +26,50 @@ export class AmberPuzzle {
   reset() {
     this.solved = false;
 
-    // 3 concentric geared rings; each has teeth, gear ratio, and light-conducting channels.
+    // 4 concentric geared rings with tooth counts, angular velocity (momentum), and light channels.
     this.rings = [
       {
-        radius: 145,
-        thickness: 26,
-        teeth: 24,
+        radius: 156,
+        thickness: 22,
+        teeth: 28,
         angle: (1 / this.slots) * Math.PI * 2,
         targetAngle: (1 / this.slots) * Math.PI * 2,
+        vel: 0,
         channels: [0, 4],
         color: '#d97706',
         highlight: '#fbbf24',
       },
       {
-        radius: 105,
-        thickness: 26,
-        teeth: 16,
+        radius: 122,
+        thickness: 22,
+        teeth: 20,
         angle: (3 / this.slots) * Math.PI * 2,
         targetAngle: (3 / this.slots) * Math.PI * 2,
+        vel: 0,
         channels: [0, 2, 4],
         color: '#b45309',
         highlight: '#fcd34d',
       },
       {
-        radius: 65,
-        thickness: 24,
-        teeth: 8,
+        radius: 88,
+        thickness: 20,
+        teeth: 14,
         angle: (2 / this.slots) * Math.PI * 2,
         targetAngle: (2 / this.slots) * Math.PI * 2,
+        vel: 0,
         channels: [0, 4],
         color: '#92400e',
+        highlight: '#fde047',
+      },
+      {
+        radius: 56,
+        thickness: 18,
+        teeth: 8,
+        angle: (0 / this.slots) * Math.PI * 2,
+        targetAngle: (0 / this.slots) * Math.PI * 2,
+        vel: 0,
+        channels: [0, 4],
+        color: '#78350f',
         highlight: '#fef08a',
       },
     ];
@@ -85,29 +99,38 @@ export class AmberPuzzle {
 
   /**
    * Rotates a ring by `dir` slots (+1 clockwise, -1 counter-clockwise)
-   * and transfers counter-rotation to neighboring rings using gear ratios.
+   * and transfers direction-dependent angular momentum to neighboring rings using gear ratios.
    */
   rotateRing(index, dir = 1) {
     const ring = this.rings[index];
     if (!ring) return;
 
     const baseDelta = (dir / this.slots) * Math.PI * 2;
-    ring.targetAngle += baseDelta;
+    const impulse = dir * 3.2;
 
-    // Propagate outward (i - 1)
+    ring.targetAngle += baseDelta;
+    ring.vel += impulse;
+
+    // Propagate outward (i - 1) with opposite direction & gear ratio
     let prevDelta = baseDelta;
+    let prevImpulse = impulse;
     for (let i = index - 1; i >= 0; i--) {
       const ratio = this.rings[i + 1].teeth / this.rings[i].teeth;
       prevDelta = -prevDelta * ratio;
+      prevImpulse = -prevImpulse * ratio;
       this.rings[i].targetAngle += prevDelta;
+      this.rings[i].vel += prevImpulse;
     }
 
-    // Propagate inward (i + 1)
+    // Propagate inward (i + 1) with opposite direction & gear ratio
     prevDelta = baseDelta;
+    prevImpulse = impulse;
     for (let i = index + 1; i < this.rings.length; i++) {
       const ratio = this.rings[i - 1].teeth / this.rings[i].teeth;
       prevDelta = -prevDelta * ratio;
+      prevImpulse = -prevImpulse * ratio;
       this.rings[i].targetAngle += prevDelta;
+      this.rings[i].vel += prevImpulse;
     }
 
     this._evaluateBeams();
@@ -140,12 +163,15 @@ export class AmberPuzzle {
   }
 
   /**
-   * Updates ring gear animations, receiver activation animations, and reflected beams.
+   * Updates ring gear momentum, receiver activation animations, and reflected beams.
    */
   update(dt, reflectedBeams = []) {
-    const lerp = Math.min(1, dt * 12);
+    const damping = Math.exp(-5.5 * dt);
+    const spring = Math.min(1, dt * 10);
     for (const ring of this.rings) {
-      ring.angle += (ring.targetAngle - ring.angle) * lerp;
+      ring.angle += ring.vel * dt;
+      ring.vel *= damping;
+      ring.angle += (ring.targetAngle - ring.angle) * spring;
     }
 
     this._evaluateBeams(reflectedBeams);

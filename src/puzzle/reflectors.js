@@ -200,7 +200,7 @@ export class ParabolicReflectorManager {
     }));
   }
 
-  render(ctx) {
+  render(ctx, surgeActive = false) {
     // Incoming sunlight beams from cavern ceiling openings + reflected beams
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -210,7 +210,7 @@ export class ParabolicReflectorManager {
       inGrad.addColorStop(0, 'rgba(255, 251, 235, 0.55)');
       inGrad.addColorStop(1, 'rgba(254, 240, 138, 0.75)');
       ctx.strokeStyle = inGrad;
-      ctx.lineWidth = 5;
+      ctx.lineWidth = surgeActive ? 8 : 5;
       ctx.beginPath();
       ctx.moveTo(r.sourceX, r.sourceY);
       ctx.lineTo(r.x, r.y);
@@ -220,11 +220,11 @@ export class ParabolicReflectorManager {
       const bx = r.x + Math.cos(r.angle) * 520;
       const by = r.y + Math.sin(r.angle) * 520;
       const grad = ctx.createLinearGradient(r.x, r.y, bx, by);
-      grad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
-      grad.addColorStop(0.6, 'rgba(251, 191, 36, 0.35)');
+      grad.addColorStop(0, surgeActive ? 'rgba(186, 230, 253, 0.95)' : 'rgba(254, 240, 138, 0.75)');
+      grad.addColorStop(0.6, surgeActive ? 'rgba(253, 224, 71, 0.65)' : 'rgba(251, 191, 36, 0.35)');
       grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = surgeActive ? 10 : 4;
       ctx.beginPath();
       ctx.moveTo(r.x, r.y);
       ctx.lineTo(bx, by);

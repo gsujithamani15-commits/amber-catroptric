@@ -26,6 +26,8 @@ export class PlayState {
     this.prevChargedCount = 0;
     this.prevImpactCount = 0;
     this.bonusAwarded = false;
+    this.solarSurgeTimer = 0;
+    this.solarSurgeCooldown = 0;
   }
 
   enter({ canvas }) {
@@ -40,6 +42,8 @@ export class PlayState {
     this.prevChargedCount = 0;
     this.prevImpactCount = 0;
     this.bonusAwarded = false;
+    this.solarSurgeTimer = 0;
+    this.solarSurgeCooldown = 0;
     this.cavern = new CavernRenderer(canvas.width, canvas.height);
     this.particles = new ParticleSystem(canvas.width, canvas.height, 95);
     this.puzzle = new AmberPuzzle(canvas.width / 2, canvas.height / 2 + 8);
@@ -77,6 +81,18 @@ export class PlayState {
         this._handleOverlayClick(input.pointer.x, input.pointer.y, stateManager);
       }
       return;
+    }
+
+    if (input.isKeyPressed('KeyQ') && this.solarSurgeCooldown <= 0 && this.solarSurgeTimer <= 0) {
+      this.solarSurgeTimer = 5.0;
+      this.solarSurgeCooldown = 12.0;
+      this.sound.playCrystalSparkle();
+    }
+
+    if (this.solarSurgeTimer > 0) {
+      this.solarSurgeTimer = Math.max(0, this.solarSurgeTimer - dt);
+    } else if (this.solarSurgeCooldown > 0) {
+      this.solarSurgeCooldown = Math.max(0, this.solarSurgeCooldown - dt);
     }
 
     this.time += dt;
@@ -198,7 +214,7 @@ export class PlayState {
     if (!this.resinDroplets.hardenedReflectors.has(this.reflectors.selectedIndex)) {
       this.reflectors.update(dt, input);
     }
-    this.puzzle.update(dt, this.reflectors.getBeams());
+    this.puzzle.update(dt, this.reflectors.getBeams(), this.solarSurgeTimer > 0);
 
     const chargedNow = this.puzzle.receivers.filter((r) => r.activation >= 0.99).length;
     if (chargedNow > this.prevChargedCount) {
@@ -288,7 +304,7 @@ export class PlayState {
     this.cavern.renderCrystals(ctx, this.time);
 
     this.puzzle.render(ctx, this.time);
-    this.reflectors.render(ctx);
+    this.reflectors.render(ctx, this.solarSurgeTimer > 0);
     this.resinDroplets.render(ctx, this.puzzle, this.reflectors);
     this.particles.render(ctx, this.time);
 
@@ -321,9 +337,15 @@ export class PlayState {
         return `R${idx + 1}${marker}: ${deg}°`;
       })
       .join('   ');
-    ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
+    const surgeLabel =
+      this.solarSurgeTimer > 0
+        ? `[Q] SURGE: ${this.solarSurgeTimer.toFixed(1)}s`
+        : this.solarSurgeCooldown > 0
+        ? `[Q] Surge CD: ${Math.ceil(this.solarSurgeCooldown)}s`
+        : '[Q] Solar Surge: READY';
+    ctx.fillStyle = this.solarSurgeTimer > 0 ? '#38bdf8' : 'rgba(253, 224, 71, 0.85)';
     ctx.font = '13px system-ui, sans-serif';
-    ctx.fillText(angleLabels, width - 18, 48);
+    ctx.fillText(`${angleLabels}   |   ${surgeLabel}`, width - 18, 48);
 
     if (this.levelCleared) {
       ctx.fillStyle = '#fef08a';

@@ -197,7 +197,7 @@ export class AmberPuzzle {
   /**
    * Updates ring gear momentum, receiver activation animations, and reflected beams.
    */
-  update(dt, reflectedBeams = []) {
+  update(dt, reflectedBeams = [], surgeActive = false) {
     const damping = Math.exp(-5.5 * dt);
     const spring = Math.min(1, dt * 10);
     for (const ring of this.rings) {
@@ -206,18 +206,19 @@ export class AmberPuzzle {
       ring.angle += (ring.targetAngle - ring.angle) * spring;
     }
 
-    this._evaluateBeams(reflectedBeams);
+    this._evaluateBeams(reflectedBeams, surgeActive);
 
+    const chargeRate = surgeActive ? 4.4 : 2.2;
     for (const rec of this.receivers) {
       if (rec.energized) {
-        rec.activation = Math.min(1, rec.activation + dt * 2.2);
+        rec.activation = Math.min(1, rec.activation + dt * chargeRate);
       } else {
         rec.activation = Math.max(0, rec.activation - dt * 1.4);
       }
     }
 
     if (this.hiddenNode.energized) {
-      this.hiddenNode.activation = Math.min(1, this.hiddenNode.activation + dt * 2.0);
+      this.hiddenNode.activation = Math.min(1, this.hiddenNode.activation + dt * chargeRate);
       if (this.hiddenNode.activation >= 0.99) {
         this.hiddenNode.unlocked = true;
       }
@@ -228,7 +229,7 @@ export class AmberPuzzle {
     this.solved = this.receivers.every((r) => r.activation >= 0.99);
   }
 
-  _countBeamsHitting(rx, ry, reflectedBeams) {
+  _countBeamsHitting(rx, ry, reflectedBeams, hitRadius = 22) {
     let count = 0;
     for (const b of reflectedBeams) {
       const vx = rx - b.x;
@@ -237,26 +238,29 @@ export class AmberPuzzle {
       if (proj < 0 || proj > b.length) continue;
       const closestX = b.x + b.dx * proj;
       const closestY = b.y + b.dy * proj;
-      if (Math.hypot(rx - closestX, ry - closestY) <= 22) {
+      if (Math.hypot(rx - closestX, ry - closestY) <= hitRadius) {
         count += 1;
       }
     }
     return count;
   }
 
-  _evaluateBeams(reflectedBeams = []) {
+  _evaluateBeams(reflectedBeams = [], surgeActive = false) {
+    const hitRadius = surgeActive ? 48 : 22;
     for (const rec of this.receivers) {
       const angle = this._slotAngle(rec.slot);
       const rx = this.cx + Math.cos(angle) * 195;
       const ry = this.cy + Math.sin(angle) * 195;
-      rec.energized = this._countBeamsHitting(rx, ry, reflectedBeams) > 0;
+      rec.energized = this._countBeamsHitting(rx, ry, reflectedBeams, hitRadius) > 0;
     }
 
     if (this.hiddenNode) {
       const hAngle = this._slotAngle(this.hiddenNode.slot);
       const hx = this.cx + Math.cos(hAngle) * 195;
       const hy = this.cy + Math.sin(hAngle) * 195;
-      this.hiddenNode.energized = this._countBeamsHitting(hx, hy, reflectedBeams) >= 2;
+      const requiredBeams = surgeActive ? 1 : 2;
+      this.hiddenNode.energized =
+        this._countBeamsHitting(hx, hy, reflectedBeams, hitRadius) >= requiredBeams;
     }
 
     this.activeBeams = [];

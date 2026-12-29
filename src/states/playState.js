@@ -23,6 +23,7 @@ export class PlayState {
     this.sound = new SoundManager();
     this.prevChargedCount = 0;
     this.prevImpactCount = 0;
+    this.bonusAwarded = false;
   }
 
   enter({ canvas }) {
@@ -36,6 +37,7 @@ export class PlayState {
     this.finalVictory = false;
     this.prevChargedCount = 0;
     this.prevImpactCount = 0;
+    this.bonusAwarded = false;
     this.cavern = new CavernRenderer(canvas.width, canvas.height);
     this.particles = new ParticleSystem(canvas.width, canvas.height, 95);
     this.puzzle = new AmberPuzzle(canvas.width / 2, canvas.height / 2 + 8);
@@ -206,6 +208,13 @@ export class PlayState {
     }
     this.prevImpactCount = this.resinDroplets.impacts.length;
 
+    if (this.puzzle.hiddenNode && this.puzzle.hiddenNode.unlocked && !this.bonusAwarded) {
+      this.bonusAwarded = true;
+      this.score += 300;
+      this.sound.playCrystalSparkle();
+      this.resinDroplets.triggerWarning('HIDDEN PATH UNLOCKED! +300 BONUS');
+    }
+
     if (this.puzzle.solved && !this.levelCleared) {
       this.levelCleared = true;
       const timeBonus = Math.max(0, Math.round((60 - this.levelTime) * 10));
@@ -235,6 +244,7 @@ export class PlayState {
     this.gameOver = false;
     this.finalVictory = false;
     this.levelCleared = false;
+    this.bonusAwarded = false;
     this.levelTime = 0;
     this.moves = 0;
     this.puzzle.loadLevel(this.level);

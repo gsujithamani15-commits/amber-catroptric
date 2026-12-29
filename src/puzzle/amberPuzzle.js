@@ -110,6 +110,14 @@ export class AmberPuzzle {
       ];
     }
 
+    // Hidden path node unlocked by special reflector combination (2+ beams)
+    this.hiddenNode = {
+      slot: this.level >= 3 ? 6 : 7,
+      energized: false,
+      activation: 0,
+      unlocked: false,
+    };
+
     this._evaluateBeams();
   }
 
@@ -148,6 +156,14 @@ export class AmberPuzzle {
       this.rings[i].targetAngle += prevDelta;
       this.rings[i].vel += prevImpulse;
     }
+
+    // Hidden path node unlocked by special reflector combination (2+ beams)
+    this.hiddenNode = {
+      slot: this.level >= 3 ? 6 : 7,
+      energized: false,
+      activation: 0,
+      unlocked: false,
+    };
 
     this._evaluateBeams();
   }
@@ -200,10 +216,20 @@ export class AmberPuzzle {
       }
     }
 
+    if (this.hiddenNode.energized) {
+      this.hiddenNode.activation = Math.min(1, this.hiddenNode.activation + dt * 2.0);
+      if (this.hiddenNode.activation >= 0.99) {
+        this.hiddenNode.unlocked = true;
+      }
+    } else {
+      this.hiddenNode.activation = Math.max(0, this.hiddenNode.activation - dt * 1.2);
+    }
+
     this.solved = this.receivers.every((r) => r.activation >= 0.99);
   }
 
-  _isHitByReflectedBeam(rx, ry, reflectedBeams) {
+  _countBeamsHitting(rx, ry, reflectedBeams) {
+    let count = 0;
     for (const b of reflectedBeams) {
       const vx = rx - b.x;
       const vy = ry - b.y;
@@ -212,10 +238,10 @@ export class AmberPuzzle {
       const closestX = b.x + b.dx * proj;
       const closestY = b.y + b.dy * proj;
       if (Math.hypot(rx - closestX, ry - closestY) <= 22) {
-        return true;
+        count += 1;
       }
     }
-    return false;
+    return count;
   }
 
   _evaluateBeams(reflectedBeams = []) {
@@ -223,7 +249,14 @@ export class AmberPuzzle {
       const angle = this._slotAngle(rec.slot);
       const rx = this.cx + Math.cos(angle) * 195;
       const ry = this.cy + Math.sin(angle) * 195;
-      rec.energized = this._isHitByReflectedBeam(rx, ry, reflectedBeams);
+      rec.energized = this._countBeamsHitting(rx, ry, reflectedBeams) > 0;
+    }
+
+    if (this.hiddenNode) {
+      const hAngle = this._slotAngle(this.hiddenNode.slot);
+      const hx = this.cx + Math.cos(hAngle) * 195;
+      const hy = this.cy + Math.sin(hAngle) * 195;
+      this.hiddenNode.energized = this._countBeamsHitting(hx, hy, reflectedBeams) >= 2;
     }
 
     this.activeBeams = [];
@@ -426,6 +459,24 @@ export class AmberPuzzle {
           -Math.PI / 2 + rec.activation * Math.PI * 2
         );
         ctx.stroke();
+      }
+    }
+
+    // Hidden Path Node (requires 2+ reflectors combined)
+    if (this.hiddenNode) {
+      const hAngle = this._slotAngle(this.hiddenNode.slot);
+      const hx = cx + Math.cos(hAngle) * 195;
+      const hy = cy + Math.sin(hAngle) * 195;
+      ctx.strokeStyle = this.hiddenNode.unlocked ? '#38bdf8' : 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(hx, hy, 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (this.hiddenNode.unlocked) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.fill();
       }
     }
 

@@ -8,6 +8,8 @@ import { ResinDropletManager } from '../world/resinDroplets.js';
 export class PlayState {
   constructor() {
     this.time = 0;
+    this.levelTime = 0;
+    this.moves = 0;
     this.level = 1;
     this.score = 0;
     this.levelCleared = false;
@@ -22,6 +24,8 @@ export class PlayState {
   enter({ canvas }) {
     this.level = 1;
     this.score = 0;
+    this.levelTime = 0;
+    this.moves = 0;
     this.levelCleared = false;
     this.cavern = new CavernRenderer(canvas.width, canvas.height);
     this.particles = new ParticleSystem(canvas.width, canvas.height, 95);
@@ -31,13 +35,24 @@ export class PlayState {
     this.resinDroplets = new ResinDropletManager(canvas.width, canvas.height);
   }
 
+  _penalize(points) {
+    this.score = Math.max(0, this.score - points);
+  }
+
   update(dt, { input, stateManager }) {
     this.time += dt;
+    if (!this.levelCleared) {
+      this.levelTime += dt;
+    }
     this.particles.update(dt, this.time);
     this.resinDroplets.update(dt, this.puzzle, this.reflectors);
 
     if (input.isKeyPressed('KeyC')) {
-      this.resinDroplets.clearHardened();
+      if (this.resinDroplets.hardenedRings.size > 0 || this.resinDroplets.hardenedReflectors.size > 0) {
+        this.resinDroplets.clearHardened();
+      } else {
+        this._penalize(15);
+      }
     }
 
     if (input.isKeyPressed('Escape')) {
@@ -47,29 +62,38 @@ export class PlayState {
 
     if (input.isKeyPressed('KeyR')) {
       this.puzzle.reset();
+      this.levelTime = 0;
+      this.moves = 0;
+      this._penalize(15);
     }
 
     if (input.isKeyPressed('Digit1')) {
       if (this.resinDroplets.hardenedRings.has(0)) {
-        this.resinDroplets.triggerWarning('BLOCKED: Ring 1 is encased in hardened resin! Press C to clear.');
+        this._penalize(25);
+        this.resinDroplets.triggerWarning('BLOCKED (-25 pts): Ring 1 is encased in hardened resin! Press C to clear.');
       } else {
         this.puzzle.rotateRing(0, 1);
+        this.moves += 1;
         this.tutorial.onRingRotated();
       }
     }
     if (input.isKeyPressed('Digit2')) {
       if (this.resinDroplets.hardenedRings.has(1)) {
-        this.resinDroplets.triggerWarning('BLOCKED: Ring 2 is encased in hardened resin! Press C to clear.');
+        this._penalize(25);
+        this.resinDroplets.triggerWarning('BLOCKED (-25 pts): Ring 2 is encased in hardened resin! Press C to clear.');
       } else {
         this.puzzle.rotateRing(1, 1);
+        this.moves += 1;
         this.tutorial.onRingRotated();
       }
     }
     if (input.isKeyPressed('Digit3')) {
       if (this.resinDroplets.hardenedRings.has(2)) {
-        this.resinDroplets.triggerWarning('BLOCKED: Ring 3 is encased in hardened resin! Press C to clear.');
+        this._penalize(25);
+        this.resinDroplets.triggerWarning('BLOCKED (-25 pts): Ring 3 is encased in hardened resin! Press C to clear.');
       } else {
         this.puzzle.rotateRing(2, 1);
+        this.moves += 1;
         this.tutorial.onRingRotated();
       }
     }
@@ -79,11 +103,13 @@ export class PlayState {
       if (hitReflector) {
         if (this.resinDroplets.hardenedReflectors.has(this.reflectors.selectedIndex)) {
           this.reflectors.onPointerUp();
-          this.resinDroplets.triggerWarning('BLOCKED: Reflector is encased in hardened resin! Press C to clear.');
+          this._penalize(25);
+          this.resinDroplets.triggerWarning('BLOCKED (-25 pts): Reflector is encased in hardened resin! Press C to clear.');
         } else {
           this.tutorial.onReflectorMoved();
         }
       } else if (this.puzzle.handleClick(input.pointer.x, input.pointer.y)) {
+        this.moves += 1;
         this.tutorial.onRingRotated();
       }
     }
@@ -121,13 +147,17 @@ export class PlayState {
 
     if (this.puzzle.solved && !this.levelCleared) {
       this.levelCleared = true;
-      this.score += this.level * 500;
+      const timeBonus = Math.max(0, Math.round((60 - this.levelTime) * 10));
+      const efficiencyBonus = Math.max(0, (12 - this.moves) * 25);
+      this.score += this.level * 500 + timeBonus + efficiencyBonus;
       this.tutorial.onPuzzleSolved();
     }
 
     if (this.levelCleared && (input.isKeyPressed('Space') || input.isKeyPressed('Enter'))) {
       this.level = this.level < 3 ? this.level + 1 : 1;
       this.levelCleared = false;
+      this.levelTime = 0;
+      this.moves = 0;
       this.puzzle.loadLevel(this.level);
       this.reflectors.loadLevel(this.level);
       this.resinDroplets.clearHardened();
@@ -158,17 +188,29 @@ export class PlayState {
       28
     );
 
-    // Overall Solar Receivers progress & Score HUD
+    // Overall Solar Receivers progress, Optical Timer & Score HUD
     const total = this.puzzle.receivers.length;
     const charged = this.puzzle.receivers.filter((r) => r.activation >= 0.99).length;
-    ctx.fillStyle = 'rgba(254, 243, 199, 0.9)';
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.92)';
     ctx.font = 'bold 14px system-ui, sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(
-      `Level ${this.level}  •  Score: ${this.score}  •  Receivers: ${charged} / ${total}`,
+      `Level ${this.level}  •  Score: ${this.score}  •  Time: ${this.levelTime.toFixed(1)}s  •  Receivers: ${charged} / ${total}`,
       width - 18,
       28
     );
+
+    // Reflector angles HUD
+    const angleLabels = this.reflectors.reflectors
+      .map((r, idx) => {
+        const deg = Math.round((r.angle * 180) / Math.PI);
+        const marker = idx === this.reflectors.selectedIndex ? '*' : '';
+        return `R${idx + 1}${marker}: ${deg}°`;
+      })
+      .join('   ');
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.fillText(angleLabels, width - 18, 48);
 
     if (this.levelCleared) {
       ctx.fillStyle = '#fef08a';

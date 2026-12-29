@@ -31,6 +31,9 @@ export class PlayState {
     this.levelTime = 0;
     this.moves = 0;
     this.levelCleared = false;
+    this.paused = false;
+    this.gameOver = false;
+    this.finalVictory = false;
     this.prevChargedCount = 0;
     this.prevImpactCount = 0;
     this.cavern = new CavernRenderer(canvas.width, canvas.height);
@@ -51,9 +54,34 @@ export class PlayState {
   }
 
   update(dt, { input, stateManager }) {
+    if (input.isKeyPressed('KeyM')) {
+      this.sound.toggleMute();
+    }
+
+    if (input.isKeyPressed('Escape') || input.isKeyPressed('KeyP')) {
+      if (!this.levelCleared && !this.gameOver && !this.finalVictory) {
+        this.paused = !this.paused;
+        return;
+      }
+    }
+
+    if (this.paused || this.gameOver || this.finalVictory) {
+      if (input.isKeyPressed('KeyR')) {
+        this._instantRestart();
+      }
+      if (input.pointer.justPressed) {
+        this._handleOverlayClick(input.pointer.x, input.pointer.y, stateManager);
+      }
+      return;
+    }
+
     this.time += dt;
     if (!this.levelCleared) {
       this.levelTime += dt;
+      if (this.levelTime >= 120) {
+        this.gameOver = true;
+        return;
+      }
     }
     this.particles.update(dt, this.time);
     this.resinDroplets.update(dt, this.puzzle, this.reflectors);
@@ -185,10 +213,13 @@ export class PlayState {
       this.score += this.level * 500 + timeBonus + efficiencyBonus;
       this.sound.playVictory();
       this.tutorial.onPuzzleSolved();
+      if (this.level === 3) {
+        this.finalVictory = true;
+      }
     }
 
-    if (this.levelCleared && (input.isKeyPressed('Space') || input.isKeyPressed('Enter'))) {
-      this.level = this.level < 3 ? this.level + 1 : 1;
+    if (this.levelCleared && !this.finalVictory && (input.isKeyPressed('Space') || input.isKeyPressed('Enter'))) {
+      this.level += 1;
       this.levelCleared = false;
       this.levelTime = 0;
       this.moves = 0;
@@ -196,6 +227,36 @@ export class PlayState {
       this.reflectors.loadLevel(this.level);
       this.resinDroplets.clearHardened();
       this.resinDroplets.spawnInterval = this.level >= 3 ? 1.4 : 2.2;
+    }
+  }
+
+  _instantRestart() {
+    this.paused = false;
+    this.gameOver = false;
+    this.finalVictory = false;
+    this.levelCleared = false;
+    this.levelTime = 0;
+    this.moves = 0;
+    this.puzzle.loadLevel(this.level);
+    this.reflectors.loadLevel(this.level);
+    this.resinDroplets.clearHardened();
+  }
+
+  _handleOverlayClick(x, y, stateManager) {
+    const cx = 480;
+    const hit = (bx, by, bw, bh) => x >= bx && x <= bx + bw && y >= by && y <= by + bh;
+
+    if (this.paused) {
+      if (hit(cx - 100, 220, 200, 42)) this.paused = false;
+      else if (hit(cx - 100, 274, 200, 42)) this._instantRestart();
+      else if (hit(cx - 100, 328, 200, 42)) stateManager.change('menu');
+    } else if (this.gameOver || this.finalVictory) {
+      if (hit(cx - 100, 260, 200, 42)) {
+        if (this.finalVictory) this.level = 1;
+        this._instantRestart();
+      } else if (hit(cx - 100, 314, 200, 42)) {
+        stateManager.change('menu');
+      }
     }
   }
 
@@ -265,5 +326,50 @@ export class PlayState {
     }
 
     this.tutorial.render(ctx, width, canvas.height);
+
+    if (this.paused) {
+      this._renderOverlay(ctx, width, canvas.height, 'PAUSED', [
+        { label: 'RESUME', y: 220, fill: '#d97706' },
+        { label: 'INSTANT RESTART', y: 274, fill: '#92400e' },
+        { label: 'MAIN MENU', y: 328, fill: '#451a03' },
+      ]);
+    } else if (this.gameOver) {
+      this._renderOverlay(ctx, width, canvas.height, 'GAME OVER — TIME EXPIRED', [
+        { label: 'INSTANT RESTART', y: 260, fill: '#d97706' },
+        { label: 'MAIN MENU', y: 314, fill: '#451a03' },
+      ]);
+    } else if (this.finalVictory) {
+      this._renderOverlay(ctx, width, canvas.height, `FINAL VICTORY! SCORE: ${this.score}`, [
+        { label: 'PLAY AGAIN', y: 260, fill: '#d97706' },
+        { label: 'MAIN MENU', y: 314, fill: '#451a03' },
+      ]);
+    }
+  }
+
+  _renderOverlay(ctx, width, height, title, buttons) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 5, 1, 0.78)';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 34px system-ui, sans-serif';
+    ctx.fillText(title, width / 2, 170);
+
+    for (const b of buttons) {
+      const bx = width / 2 - 100;
+      ctx.fillStyle = b.fill;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx, b.y, 200, 42, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 15px system-ui, sans-serif';
+      ctx.fillText(b.label, width / 2, b.y + 26);
+    }
+    ctx.restore();
   }
 }

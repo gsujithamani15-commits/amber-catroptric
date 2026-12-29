@@ -4,6 +4,7 @@ import { InputManager } from './core/input.js';
 import { StateManager } from './core/stateManager.js';
 import { MenuState } from './states/menuState.js';
 import { PlayState } from './states/playState.js';
+import { HowToPlayState } from './states/howToPlayState.js';
 
 function init() {
   const canvas = new CanvasManager('game-canvas', 960, 540);
@@ -20,6 +21,7 @@ function init() {
 
   stateManager.register('menu', new MenuState());
   stateManager.register('play', new PlayState());
+  stateManager.register('howto', new HowToPlayState());
   stateManager.change('menu');
 
   const loop = new GameLoop({

@@ -1,19 +1,30 @@
+import { CavernRenderer } from '../world/cavernRenderer.js';
+import { ParticleSystem } from '../world/particles.js';
+
 export class PlayState {
   constructor() {
-    this.player = {
+    this.time = 0;
+    this.cavern = null;
+    this.particles = null;
+    this.explorer = {
       x: 480,
-      y: 270,
-      size: 32,
-      speed: 260,
+      y: 360,
+      radius: 10,
+      speed: 220,
     };
   }
 
   enter({ canvas }) {
-    this.player.x = canvas.width / 2;
-    this.player.y = canvas.height / 2;
+    this.cavern = new CavernRenderer(canvas.width, canvas.height);
+    this.particles = new ParticleSystem(canvas.width, canvas.height, 95);
+    this.explorer.x = canvas.width / 2;
+    this.explorer.y = canvas.height - 120;
   }
 
   update(dt, { canvas, input, stateManager }) {
+    this.time += dt;
+    this.particles.update(dt, this.time);
+
     if (input.isKeyPressed('Escape')) {
       stateManager.change('menu');
       return;
@@ -33,25 +44,42 @@ export class PlayState {
       dy *= inv;
     }
 
-    this.player.x += dx * this.player.speed * dt;
-    this.player.y += dy * this.player.speed * dt;
+    this.explorer.x += dx * this.explorer.speed * dt;
+    this.explorer.y += dy * this.explorer.speed * dt;
 
-    const half = this.player.size / 2;
-    this.player.x = Math.max(half, Math.min(canvas.width - half, this.player.x));
-    this.player.y = Math.max(half, Math.min(canvas.height - half, this.player.y));
+    this.explorer.x = Math.max(150, Math.min(canvas.width - 150, this.explorer.x));
+    this.explorer.y = Math.max(70, Math.min(canvas.height - 85, this.explorer.y));
   }
 
   render({ canvas }) {
     const { ctx } = canvas;
-    canvas.clear('#161b22');
+    this.cavern.renderBackground(ctx, this.time);
+    this.cavern.renderSunlightOpenings(ctx, this.time);
+    this.cavern.renderAmberWalls(ctx, this.time);
+    this.cavern.renderFossils(ctx);
+    this.cavern.renderGoldenStructures(ctx, this.time);
+    this.cavern.renderCrystals(ctx, this.time);
+    this.particles.render(ctx, this.time);
 
-    const half = this.player.size / 2;
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(this.player.x - half, this.player.y - half, this.player.size, this.player.size);
+    // Explorer wisp / lantern light
+    const { x, y, radius } = this.explorer;
+    const aura = ctx.createRadialGradient(x, y, 2, x, y, 75);
+    aura.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
+    aura.addColorStop(0.4, 'rgba(245, 158, 11, 0.22)');
+    aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(x, y, 75, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.fillStyle = '#8b949e';
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.75)';
     ctx.font = '14px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('WASD / Arrows to move • Esc for Menu', 16, 28);
+    ctx.fillText('WASD / Arrows to explore • Esc for Menu', 18, 28);
   }
 }

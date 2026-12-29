@@ -1,9 +1,22 @@
+import { CavernRenderer } from '../world/cavernRenderer.js';
+import { ParticleSystem } from '../world/particles.js';
+
 export class MenuState {
-  enter() {
-    // Initialize menu state if needed
+  constructor() {
+    this.time = 0;
+    this.cavern = null;
+    this.particles = null;
   }
 
-  update(_dt, { input, stateManager }) {
+  enter({ canvas }) {
+    this.cavern = new CavernRenderer(canvas.width, canvas.height);
+    this.particles = new ParticleSystem(canvas.width, canvas.height, 70);
+  }
+
+  update(dt, { input, stateManager }) {
+    this.time += dt;
+    this.particles.update(dt, this.time);
+
     if (input.isKeyPressed('Enter') || input.isKeyPressed('Space') || input.pointer.justPressed) {
       stateManager.change('play');
     }
@@ -11,15 +24,25 @@ export class MenuState {
 
   render({ canvas }) {
     const { ctx, width, height } = canvas;
-    canvas.clear('#0d1117');
+    this.cavern.renderBackground(ctx, this.time);
+    this.cavern.renderSunlightOpenings(ctx, this.time);
+    this.cavern.renderAmberWalls(ctx, this.time);
+    this.cavern.renderFossils(ctx);
+    this.cavern.renderGoldenStructures(ctx, this.time);
+    this.cavern.renderCrystals(ctx, this.time);
+    this.particles.render(ctx, this.time);
 
-    ctx.fillStyle = '#f0f6fc';
-    ctx.font = 'bold 40px system-ui, sans-serif';
+    // Subtle dark vignette for title legibility
+    ctx.fillStyle = 'rgba(12, 6, 2, 0.45)';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 48px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('AMBER', width / 2, height / 2 - 24);
+    ctx.fillText('AMBER CAVERN', width / 2, height / 2 - 20);
 
-    ctx.fillStyle = '#8b949e';
+    ctx.fillStyle = '#fcd34d';
     ctx.font = '18px system-ui, sans-serif';
-    ctx.fillText('Press Enter, Space, or Click to Start', width / 2, height / 2 + 24);
+    ctx.fillText('Press Enter, Space, or Click to Explore', width / 2, height / 2 + 26);
   }
 }

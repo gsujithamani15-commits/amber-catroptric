@@ -2,6 +2,7 @@ import { CavernRenderer } from '../world/cavernRenderer.js';
 import { ParticleSystem } from '../world/particles.js';
 import { AmberPuzzle } from '../puzzle/amberPuzzle.js';
 import { ParabolicReflectorManager } from '../puzzle/reflectors.js';
+import { TutorialGuide } from '../puzzle/tutorialGuide.js';
 
 export class PlayState {
   constructor() {
@@ -10,6 +11,7 @@ export class PlayState {
     this.particles = null;
     this.puzzle = null;
     this.reflectors = null;
+    this.tutorial = null;
   }
 
   enter({ canvas }) {
@@ -17,6 +19,7 @@ export class PlayState {
     this.particles = new ParticleSystem(canvas.width, canvas.height, 95);
     this.puzzle = new AmberPuzzle(canvas.width / 2, canvas.height / 2 + 8);
     this.reflectors = new ParabolicReflectorManager();
+    this.tutorial = new TutorialGuide();
   }
 
   update(dt, { input, stateManager }) {
@@ -32,27 +35,54 @@ export class PlayState {
       this.puzzle.reset();
     }
 
-    if (input.isKeyPressed('Digit1')) this.puzzle.rotateRing(0, 1);
-    if (input.isKeyPressed('Digit2')) this.puzzle.rotateRing(1, 1);
-    if (input.isKeyPressed('Digit3')) this.puzzle.rotateRing(2, 1);
+    if (input.isKeyPressed('Digit1')) {
+      this.puzzle.rotateRing(0, 1);
+      this.tutorial.onRingRotated();
+    }
+    if (input.isKeyPressed('Digit2')) {
+      this.puzzle.rotateRing(1, 1);
+      this.tutorial.onRingRotated();
+    }
+    if (input.isKeyPressed('Digit3')) {
+      this.puzzle.rotateRing(2, 1);
+      this.tutorial.onRingRotated();
+    }
 
     if (input.pointer.justPressed) {
       const hitReflector = this.reflectors.onPointerDown(input.pointer.x, input.pointer.y);
-      if (!hitReflector) {
-        this.puzzle.handleClick(input.pointer.x, input.pointer.y);
+      if (hitReflector) {
+        this.tutorial.onReflectorMoved();
+      } else if (this.puzzle.handleClick(input.pointer.x, input.pointer.y)) {
+        this.tutorial.onRingRotated();
       }
     }
 
     if (input.pointer.isDown) {
       this.reflectors.onPointerMove(input.pointer.x, input.pointer.y);
+      if (this.reflectors.draggingIndex !== -1) {
+        this.tutorial.onReflectorMoved();
+      }
     }
 
     if (input.pointer.justReleased) {
       this.reflectors.onPointerUp();
     }
 
+    if (
+      input.isKeyDown('ArrowLeft') ||
+      input.isKeyDown('KeyA') ||
+      input.isKeyDown('ArrowRight') ||
+      input.isKeyDown('KeyD')
+    ) {
+      this.tutorial.onReflectorMoved();
+    }
+
     this.reflectors.update(dt, input);
     this.puzzle.update(dt, this.reflectors.getBeams());
+
+    if (this.puzzle.solved) {
+      this.tutorial.onPuzzleSolved();
+    }
   }
 
   render({ canvas }) {
@@ -91,5 +121,7 @@ export class PlayState {
       ctx.textAlign = 'center';
       ctx.fillText('SOLAR RECEIVERS ENERGIZED!', width / 2, 48);
     }
+
+    this.tutorial.render(ctx, width, canvas.height);
   }
 }

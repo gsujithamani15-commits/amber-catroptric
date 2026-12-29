@@ -75,13 +75,29 @@ export class AmberPuzzle {
     ];
 
     // Sunlight sources at outer perimeter (slot indices 0..7)
-    this.sources = [
-      { slot: 6, label: 'Top' },    // 270 deg (top)
-      { slot: 0, label: 'Right' },  // 0 deg (right)
-    ];
+    if (this.level >= 3) {
+      this.sources = [
+        { slot: 0, label: 'Right' },
+        { slot: 2, label: 'Bottom' },
+        { slot: 4, label: 'Left' },
+        { slot: 6, label: 'Top' },
+      ];
+    } else {
+      this.sources = [
+        { slot: 6, label: 'Top' },    // 270 deg (top)
+        { slot: 0, label: 'Right' },  // 0 deg (right)
+      ];
+    }
 
     // Solar receivers at outer perimeter
-    if (this.level >= 2) {
+    if (this.level >= 3) {
+      this.receivers = [
+        { slot: 1, energized: false, activation: 0 },
+        { slot: 3, energized: false, activation: 0 },
+        { slot: 5, energized: false, activation: 0 },
+        { slot: 7, energized: false, activation: 0 },
+      ];
+    } else if (this.level >= 2) {
       this.receivers = [
         { slot: 1, energized: false, activation: 0 }, // 45 deg
         { slot: 3, energized: false, activation: 0 }, // 135 deg

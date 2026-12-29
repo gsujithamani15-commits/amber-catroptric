@@ -126,10 +126,12 @@ export class PlayState {
     }
 
     if (this.levelCleared && (input.isKeyPressed('Space') || input.isKeyPressed('Enter'))) {
-      this.level = this.level === 1 ? 2 : 1;
+      this.level = this.level < 3 ? this.level + 1 : 1;
       this.levelCleared = false;
       this.puzzle.loadLevel(this.level);
       this.reflectors.loadLevel(this.level);
+      this.resinDroplets.clearHardened();
+      this.resinDroplets.spawnInterval = this.level >= 3 ? 1.4 : 2.2;
     }
   }
 
@@ -172,7 +174,10 @@ export class PlayState {
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 24px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      const nextLabel = this.level === 1 ? 'Press Space / Enter for Level 2' : 'All Levels Complete! Press Space to Replay';
+      const nextLabel =
+        this.level < 3
+          ? `Press Space / Enter for Level ${this.level + 1}`
+          : 'All Levels Complete! Press Space to Replay';
       ctx.fillText(`LEVEL ${this.level} COMPLETE!  ${nextLabel}`, width / 2, 54);
     }
 

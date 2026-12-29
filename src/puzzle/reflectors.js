@@ -11,7 +11,54 @@ export class ParabolicReflectorManager {
   }
 
   loadLevel(level) {
-    if (level >= 2) {
+    if (level >= 3) {
+      this.reflectors = [
+        {
+          x: 230,
+          y: 155,
+          sourceX: 230,
+          sourceY: 0,
+          radius: 32,
+          angle: 0.45,
+          targetAngle: 0.45,
+          minAngle: -0.35,
+          maxAngle: 1.55,
+        },
+        {
+          x: 730,
+          y: 155,
+          sourceX: 760,
+          sourceY: 0,
+          radius: 32,
+          angle: Math.PI - 0.45,
+          targetAngle: Math.PI - 0.45,
+          minAngle: Math.PI - 1.55,
+          maxAngle: Math.PI + 0.35,
+        },
+        {
+          x: 230,
+          y: 445,
+          sourceX: 230,
+          sourceY: 0,
+          radius: 32,
+          angle: -0.45,
+          targetAngle: -0.45,
+          minAngle: -1.45,
+          maxAngle: 0.35,
+        },
+        {
+          x: 730,
+          y: 445,
+          sourceX: 760,
+          sourceY: 0,
+          radius: 32,
+          angle: -Math.PI + 0.45,
+          targetAngle: -Math.PI + 0.45,
+          minAngle: -Math.PI - 0.35,
+          maxAngle: -Math.PI + 1.45,
+        },
+      ];
+    } else if (level >= 2) {
       this.reflectors = [
         {
           x: 245,

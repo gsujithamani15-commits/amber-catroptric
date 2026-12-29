@@ -1,0 +1,153 @@
+/**
+ * Interactive parabolic reflectors with:
+ * - Mouse dragging to aim
+ * - Keyboard controls (Tab to cycle, Left/Right or A/D to rotate)
+ * - Smooth rotation animations
+ * - Per-reflector angle restrictions [minAngle, maxAngle]
+ */
+export class ParabolicReflectorManager {
+  constructor() {
+    this.reflectors = [
+      {
+        x: 245,
+        y: 165,
+        radius: 34,
+        angle: 0.55,
+        targetAngle: 0.55,
+        minAngle: -0.25,
+        maxAngle: 1.45,
+      },
+      {
+        x: 715,
+        y: 165,
+        radius: 34,
+        angle: Math.PI - 0.55,
+        targetAngle: Math.PI - 0.55,
+        minAngle: Math.PI - 1.45,
+        maxAngle: Math.PI + 0.25,
+      },
+      {
+        x: 480,
+        y: 465,
+        radius: 36,
+        angle: -Math.PI / 2,
+        targetAngle: -Math.PI / 2,
+        minAngle: -Math.PI * 0.85,
+        maxAngle: -Math.PI * 0.15,
+      },
+    ];
+
+    this.selectedIndex = 0;
+    this.draggingIndex = -1;
+  }
+
+  _clampAngle(r, angle) {
+    return Math.max(r.minAngle, Math.min(r.maxAngle, angle));
+  }
+
+  onPointerDown(x, y) {
+    for (let i = 0; i < this.reflectors.length; i++) {
+      const r = this.reflectors[i];
+      if (Math.hypot(x - r.x, y - r.y) <= r.radius + 12) {
+        this.selectedIndex = i;
+        this.draggingIndex = i;
+        this._aimAt(r, x, y);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  onPointerMove(x, y) {
+    if (this.draggingIndex === -1) return;
+    const r = this.reflectors[this.draggingIndex];
+    this._aimAt(r, x, y);
+  }
+
+  onPointerUp() {
+    this.draggingIndex = -1;
+  }
+
+  _aimAt(r, x, y) {
+    const raw = Math.atan2(y - r.y, x - r.x);
+    r.targetAngle = this._clampAngle(r, raw);
+  }
+
+  cycleSelection() {
+    this.selectedIndex = (this.selectedIndex + 1) % this.reflectors.length;
+  }
+
+  rotateSelected(deltaAngle) {
+    const r = this.reflectors[this.selectedIndex];
+    if (!r) return;
+    r.targetAngle = this._clampAngle(r, r.targetAngle + deltaAngle);
+  }
+
+  update(dt, input) {
+    if (input.isKeyPressed('Tab')) {
+      this.cycleSelection();
+    }
+
+    const rotSpeed = 1.8; // rad/s
+    if (input.isKeyDown('ArrowLeft') || input.isKeyDown('KeyA')) {
+      this.rotateSelected(-rotSpeed * dt);
+    }
+    if (input.isKeyDown('ArrowRight') || input.isKeyDown('KeyD')) {
+      this.rotateSelected(rotSpeed * dt);
+    }
+
+    // Smooth rotation animation
+    const lerpFactor = Math.min(1, dt * 14);
+    for (const r of this.reflectors) {
+      r.angle += (r.targetAngle - r.angle) * lerpFactor;
+    }
+  }
+
+  render(ctx) {
+    for (let i = 0; i < this.reflectors.length; i++) {
+      const r = this.reflectors[i];
+      const isSelected = i === this.selectedIndex;
+
+      ctx.save();
+      ctx.translate(r.x, r.y);
+
+      // Angle restriction arc when selected
+      if (isSelected) {
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r.radius + 10, r.minAngle, r.maxAngle);
+        ctx.stroke();
+
+        // Aim guide ray
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.3)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(r.angle) * 75, Math.sin(r.angle) * 75);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Parabolic dish
+      ctx.rotate(r.angle);
+
+      ctx.strokeStyle = isSelected ? '#fef08a' : '#f59e0b';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.quadraticCurveTo(r.radius * 0.45, 0, -r.radius * 0.45, -r.radius * 0.85);
+      ctx.moveTo(r.radius * 0.15, 0);
+      ctx.quadraticCurveTo(r.radius * 0.45, 0, -r.radius * 0.45, r.radius * 0.85);
+      ctx.stroke();
+
+      // Focal point crystal
+      ctx.fillStyle = isSelected ? '#ffffff' : '#fde047';
+      ctx.beginPath();
+      ctx.arc(r.radius * 0.45, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+}

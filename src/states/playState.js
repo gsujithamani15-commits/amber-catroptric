@@ -1,6 +1,7 @@
 import { CavernRenderer } from '../world/cavernRenderer.js';
 import { ParticleSystem } from '../world/particles.js';
 import { AmberPuzzle } from '../puzzle/amberPuzzle.js';
+import { ParabolicReflectorManager } from '../puzzle/reflectors.js';
 
 export class PlayState {
   constructor() {
@@ -8,12 +9,14 @@ export class PlayState {
     this.cavern = null;
     this.particles = null;
     this.puzzle = null;
+    this.reflectors = null;
   }
 
   enter({ canvas }) {
     this.cavern = new CavernRenderer(canvas.width, canvas.height);
     this.particles = new ParticleSystem(canvas.width, canvas.height, 95);
     this.puzzle = new AmberPuzzle(canvas.width / 2, canvas.height / 2 + 8);
+    this.reflectors = new ParabolicReflectorManager();
   }
 
   update(dt, { input, stateManager }) {
@@ -34,8 +37,21 @@ export class PlayState {
     if (input.isKeyPressed('Digit3')) this.puzzle.rotateRing(2, 1);
 
     if (input.pointer.justPressed) {
-      this.puzzle.handleClick(input.pointer.x, input.pointer.y);
+      const hitReflector = this.reflectors.onPointerDown(input.pointer.x, input.pointer.y);
+      if (!hitReflector) {
+        this.puzzle.handleClick(input.pointer.x, input.pointer.y);
+      }
     }
+
+    if (input.pointer.isDown) {
+      this.reflectors.onPointerMove(input.pointer.x, input.pointer.y);
+    }
+
+    if (input.pointer.justReleased) {
+      this.reflectors.onPointerUp();
+    }
+
+    this.reflectors.update(dt, input);
   }
 
   render({ canvas }) {
@@ -48,12 +64,17 @@ export class PlayState {
     this.cavern.renderCrystals(ctx, this.time);
 
     this.puzzle.render(ctx, this.time);
+    this.reflectors.render(ctx);
     this.particles.render(ctx, this.time);
 
     ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
     ctx.font = '14px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('Click rings (or 1 / 2 / 3) to rotate • R to Reset • Esc for Menu', 18, 28);
+    ctx.fillText(
+      'Drag reflectors (or Tab + A/D / Arrows) • Click rings (1/2/3) • R Reset',
+      18,
+      28
+    );
 
     if (this.puzzle.solved) {
       ctx.fillStyle = '#fef08a';

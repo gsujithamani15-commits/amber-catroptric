@@ -52,6 +52,7 @@ export class PlayState {
     }
 
     this.reflectors.update(dt, input);
+    this.puzzle.update(dt, this.reflectors.getBeams());
   }
 
   render({ canvas }) {
@@ -75,6 +76,14 @@ export class PlayState {
       18,
       28
     );
+
+    // Overall Solar Receivers progress indicator
+    const total = this.puzzle.receivers.length;
+    const charged = this.puzzle.receivers.filter((r) => r.activation >= 0.99).length;
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.9)';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`Solar Receivers: ${charged} / ${total}`, width - 18, 28);
 
     if (this.puzzle.solved) {
       ctx.fillStyle = '#fef08a';

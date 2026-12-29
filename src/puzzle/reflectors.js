@@ -103,7 +103,39 @@ export class ParabolicReflectorManager {
     }
   }
 
+  /**
+   * Returns active reflected sunlight rays from each parabolic reflector.
+   */
+  getBeams() {
+    return this.reflectors.map((r) => ({
+      x: r.x,
+      y: r.y,
+      dx: Math.cos(r.angle),
+      dy: Math.sin(r.angle),
+      length: 520,
+    }));
+  }
+
   render(ctx) {
+    // Reflected sunlight beams
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (const r of this.reflectors) {
+      const bx = r.x + Math.cos(r.angle) * 520;
+      const by = r.y + Math.sin(r.angle) * 520;
+      const grad = ctx.createLinearGradient(r.x, r.y, bx, by);
+      grad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+      grad.addColorStop(0.6, 'rgba(251, 191, 36, 0.35)');
+      grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     for (let i = 0; i < this.reflectors.length; i++) {
       const r = this.reflectors[i];
       const isSelected = i === this.selectedIndex;

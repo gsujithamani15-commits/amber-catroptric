@@ -57,8 +57,8 @@ export class AmberPuzzle {
 
     // Solar receivers at outer perimeter
     this.receivers = [
-      { slot: 2, energized: false }, // 90 deg (bottom)
-      { slot: 4, energized: false }, // 180 deg (left)
+      { slot: 2, energized: false, activation: 0 }, // 90 deg (bottom)
+      { slot: 4, energized: false, activation: 0 }, // 180 deg (left)
     ];
 
     this._evaluateBeams();
@@ -99,9 +99,44 @@ export class AmberPuzzle {
     return ring.channels.includes(normalized);
   }
 
-  _evaluateBeams() {
+  /**
+   * Updates receiver activation animations and checks reflected sunlight beams.
+   */
+  update(dt, reflectedBeams = []) {
+    this._evaluateBeams(reflectedBeams);
+
     for (const rec of this.receivers) {
-      rec.energized = false;
+      if (rec.energized) {
+        rec.activation = Math.min(1, rec.activation + dt * 2.2);
+      } else {
+        rec.activation = Math.max(0, rec.activation - dt * 1.4);
+      }
+    }
+
+    this.solved = this.receivers.every((r) => r.activation >= 0.99);
+  }
+
+  _isHitByReflectedBeam(rx, ry, reflectedBeams) {
+    for (const b of reflectedBeams) {
+      const vx = rx - b.x;
+      const vy = ry - b.y;
+      const proj = vx * b.dx + vy * b.dy;
+      if (proj < 0 || proj > b.length) continue;
+      const closestX = b.x + b.dx * proj;
+      const closestY = b.y + b.dy * proj;
+      if (Math.hypot(rx - closestX, ry - closestY) <= 22) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _evaluateBeams(reflectedBeams = []) {
+    for (const rec of this.receivers) {
+      const angle = this._slotAngle(rec.slot);
+      const rx = this.cx + Math.cos(angle) * 195;
+      const ry = this.cy + Math.sin(angle) * 195;
+      rec.energized = this._isHitByReflectedBeam(rx, ry, reflectedBeams);
     }
 
     this.activeBeams = [];
@@ -249,11 +284,23 @@ export class AmberPuzzle {
       ctx.stroke();
     }
 
-    // Solar Receivers
+    // Solar Receivers with activation animations & progress rings
     for (const rec of this.receivers) {
       const angle = this._slotAngle(rec.slot);
       const rx = cx + Math.cos(angle) * 195;
       const ry = cy + Math.sin(angle) * 195;
+
+      // Expanding activation aura
+      if (rec.activation > 0) {
+        const auraR = 18 + rec.activation * 16 + Math.sin(time * 5) * 2;
+        const aura = ctx.createRadialGradient(rx, ry, 2, rx, ry, auraR);
+        aura.addColorStop(0, `rgba(254, 240, 138, ${0.75 * rec.activation})`);
+        aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(rx, ry, auraR, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.fillStyle = rec.energized ? '#fef08a' : '#451a03';
       ctx.beginPath();
@@ -263,6 +310,21 @@ export class AmberPuzzle {
       ctx.strokeStyle = rec.energized ? '#fde047' : '#b45309';
       ctx.lineWidth = 3;
       ctx.stroke();
+
+      // Circular progress indicator
+      if (rec.activation > 0) {
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(
+          rx,
+          ry,
+          19,
+          -Math.PI / 2,
+          -Math.PI / 2 + rec.activation * Math.PI * 2
+        );
+        ctx.stroke();
+      }
     }
 
     ctx.restore();

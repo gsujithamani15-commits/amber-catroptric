@@ -7,30 +7,72 @@
  */
 export class ParabolicReflectorManager {
   constructor() {
-    this.reflectors = [
-      {
-        x: 245,
-        y: 165,
-        sourceX: 245,
-        sourceY: 0,
-        radius: 34,
-        angle: 0.55,
-        targetAngle: 0.55,
-        minAngle: -0.25,
-        maxAngle: 1.45,
-      },
-      {
-        x: 715,
-        y: 165,
-        sourceX: 760,
-        sourceY: 0,
-        radius: 34,
-        angle: Math.PI - 0.55,
-        targetAngle: Math.PI - 0.55,
-        minAngle: Math.PI - 1.45,
-        maxAngle: Math.PI + 0.25,
-      },
-    ];
+    this.loadLevel(1);
+  }
+
+  loadLevel(level) {
+    if (level >= 2) {
+      this.reflectors = [
+        {
+          x: 245,
+          y: 165,
+          sourceX: 245,
+          sourceY: 0,
+          radius: 34,
+          angle: 0.4,
+          targetAngle: 0.4,
+          minAngle: -0.35,
+          maxAngle: 1.55,
+        },
+        {
+          x: 715,
+          y: 165,
+          sourceX: 760,
+          sourceY: 0,
+          radius: 34,
+          angle: Math.PI - 0.4,
+          targetAngle: Math.PI - 0.4,
+          minAngle: Math.PI - 1.55,
+          maxAngle: Math.PI + 0.35,
+        },
+        {
+          x: 480,
+          y: 470,
+          sourceX: 480,
+          sourceY: 0,
+          radius: 36,
+          angle: -Math.PI / 2,
+          targetAngle: -Math.PI / 2,
+          minAngle: -Math.PI * 0.9,
+          maxAngle: -Math.PI * 0.1,
+        },
+      ];
+    } else {
+      this.reflectors = [
+        {
+          x: 245,
+          y: 165,
+          sourceX: 245,
+          sourceY: 0,
+          radius: 34,
+          angle: 0.55,
+          targetAngle: 0.55,
+          minAngle: -0.25,
+          maxAngle: 1.45,
+        },
+        {
+          x: 715,
+          y: 165,
+          sourceX: 760,
+          sourceY: 0,
+          radius: 34,
+          angle: Math.PI - 0.55,
+          targetAngle: Math.PI - 0.55,
+          minAngle: Math.PI - 1.45,
+          maxAngle: Math.PI + 0.25,
+        },
+      ];
+    }
 
     this.selectedIndex = 0;
     this.draggingIndex = -1;

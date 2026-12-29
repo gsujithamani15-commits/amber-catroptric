@@ -7,6 +7,9 @@ import { TutorialGuide } from '../puzzle/tutorialGuide.js';
 export class PlayState {
   constructor() {
     this.time = 0;
+    this.level = 1;
+    this.score = 0;
+    this.levelCleared = false;
     this.cavern = null;
     this.particles = null;
     this.puzzle = null;
@@ -15,6 +18,9 @@ export class PlayState {
   }
 
   enter({ canvas }) {
+    this.level = 1;
+    this.score = 0;
+    this.levelCleared = false;
     this.cavern = new CavernRenderer(canvas.width, canvas.height);
     this.particles = new ParticleSystem(canvas.width, canvas.height, 95);
     this.puzzle = new AmberPuzzle(canvas.width / 2, canvas.height / 2 + 8);
@@ -80,8 +86,17 @@ export class PlayState {
     this.reflectors.update(dt, input);
     this.puzzle.update(dt, this.reflectors.getBeams());
 
-    if (this.puzzle.solved) {
+    if (this.puzzle.solved && !this.levelCleared) {
+      this.levelCleared = true;
+      this.score += this.level * 500;
       this.tutorial.onPuzzleSolved();
+    }
+
+    if (this.levelCleared && (input.isKeyPressed('Space') || input.isKeyPressed('Enter'))) {
+      this.level = this.level === 1 ? 2 : 1;
+      this.levelCleared = false;
+      this.puzzle.loadLevel(this.level);
+      this.reflectors.loadLevel(this.level);
     }
   }
 
@@ -107,19 +122,24 @@ export class PlayState {
       28
     );
 
-    // Overall Solar Receivers progress indicator
+    // Overall Solar Receivers progress & Score HUD
     const total = this.puzzle.receivers.length;
     const charged = this.puzzle.receivers.filter((r) => r.activation >= 0.99).length;
     ctx.fillStyle = 'rgba(254, 243, 199, 0.9)';
     ctx.font = 'bold 14px system-ui, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(`Solar Receivers: ${charged} / ${total}`, width - 18, 28);
+    ctx.fillText(
+      `Level ${this.level}  •  Score: ${this.score}  •  Receivers: ${charged} / ${total}`,
+      width - 18,
+      28
+    );
 
-    if (this.puzzle.solved) {
+    if (this.levelCleared) {
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 24px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('SOLAR RECEIVERS ENERGIZED!', width / 2, 48);
+      const nextLabel = this.level === 1 ? 'Press Space / Enter for Level 2' : 'All Levels Complete! Press Space to Replay';
+      ctx.fillText(`LEVEL ${this.level} COMPLETE!  ${nextLabel}`, width / 2, 54);
     }
 
     this.tutorial.render(ctx, width, canvas.height);

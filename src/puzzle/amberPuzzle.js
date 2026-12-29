@@ -13,7 +13,13 @@ export class AmberPuzzle {
     this.cy = cy;
     this.slots = 8; // 45-degree increments
     this.solved = false;
+    this.level = 1;
 
+    this.reset();
+  }
+
+  loadLevel(level) {
+    this.level = level;
     this.reset();
   }
 
@@ -61,10 +67,18 @@ export class AmberPuzzle {
     ];
 
     // Solar receivers at outer perimeter
-    this.receivers = [
-      { slot: 2, energized: false, activation: 0 }, // 90 deg (bottom)
-      { slot: 4, energized: false, activation: 0 }, // 180 deg (left)
-    ];
+    if (this.level >= 2) {
+      this.receivers = [
+        { slot: 1, energized: false, activation: 0 }, // 45 deg
+        { slot: 3, energized: false, activation: 0 }, // 135 deg
+        { slot: 5, energized: false, activation: 0 }, // 225 deg
+      ];
+    } else {
+      this.receivers = [
+        { slot: 2, energized: false, activation: 0 }, // 90 deg (bottom)
+        { slot: 4, energized: false, activation: 0 }, // 180 deg (left)
+      ];
+    }
 
     this._evaluateBeams();
   }

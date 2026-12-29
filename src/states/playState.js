@@ -34,7 +34,11 @@ export class PlayState {
   update(dt, { input, stateManager }) {
     this.time += dt;
     this.particles.update(dt, this.time);
-    this.resinDroplets.update(dt);
+    this.resinDroplets.update(dt, this.puzzle, this.reflectors);
+
+    if (input.isKeyPressed('KeyC')) {
+      this.resinDroplets.clearHardened();
+    }
 
     if (input.isKeyPressed('Escape')) {
       stateManager.change('menu');
@@ -46,31 +50,50 @@ export class PlayState {
     }
 
     if (input.isKeyPressed('Digit1')) {
-      this.puzzle.rotateRing(0, 1);
-      this.tutorial.onRingRotated();
+      if (this.resinDroplets.hardenedRings.has(0)) {
+        this.resinDroplets.triggerWarning('BLOCKED: Ring 1 is encased in hardened resin! Press C to clear.');
+      } else {
+        this.puzzle.rotateRing(0, 1);
+        this.tutorial.onRingRotated();
+      }
     }
     if (input.isKeyPressed('Digit2')) {
-      this.puzzle.rotateRing(1, 1);
-      this.tutorial.onRingRotated();
+      if (this.resinDroplets.hardenedRings.has(1)) {
+        this.resinDroplets.triggerWarning('BLOCKED: Ring 2 is encased in hardened resin! Press C to clear.');
+      } else {
+        this.puzzle.rotateRing(1, 1);
+        this.tutorial.onRingRotated();
+      }
     }
     if (input.isKeyPressed('Digit3')) {
-      this.puzzle.rotateRing(2, 1);
-      this.tutorial.onRingRotated();
+      if (this.resinDroplets.hardenedRings.has(2)) {
+        this.resinDroplets.triggerWarning('BLOCKED: Ring 3 is encased in hardened resin! Press C to clear.');
+      } else {
+        this.puzzle.rotateRing(2, 1);
+        this.tutorial.onRingRotated();
+      }
     }
 
     if (input.pointer.justPressed) {
       const hitReflector = this.reflectors.onPointerDown(input.pointer.x, input.pointer.y);
       if (hitReflector) {
-        this.tutorial.onReflectorMoved();
+        if (this.resinDroplets.hardenedReflectors.has(this.reflectors.selectedIndex)) {
+          this.reflectors.onPointerUp();
+          this.resinDroplets.triggerWarning('BLOCKED: Reflector is encased in hardened resin! Press C to clear.');
+        } else {
+          this.tutorial.onReflectorMoved();
+        }
       } else if (this.puzzle.handleClick(input.pointer.x, input.pointer.y)) {
         this.tutorial.onRingRotated();
       }
     }
 
     if (input.pointer.isDown) {
-      this.reflectors.onPointerMove(input.pointer.x, input.pointer.y);
-      if (this.reflectors.draggingIndex !== -1) {
-        this.tutorial.onReflectorMoved();
+      if (!this.resinDroplets.hardenedReflectors.has(this.reflectors.draggingIndex)) {
+        this.reflectors.onPointerMove(input.pointer.x, input.pointer.y);
+        if (this.reflectors.draggingIndex !== -1) {
+          this.tutorial.onReflectorMoved();
+        }
       }
     }
 
@@ -84,10 +107,16 @@ export class PlayState {
       input.isKeyDown('ArrowRight') ||
       input.isKeyDown('KeyD')
     ) {
-      this.tutorial.onReflectorMoved();
+      if (this.resinDroplets.hardenedReflectors.has(this.reflectors.selectedIndex)) {
+        this.resinDroplets.triggerWarning('BLOCKED: Reflector is encased in hardened resin! Press C to clear.');
+      } else {
+        this.tutorial.onReflectorMoved();
+      }
     }
 
-    this.reflectors.update(dt, input);
+    if (!this.resinDroplets.hardenedReflectors.has(this.reflectors.selectedIndex)) {
+      this.reflectors.update(dt, input);
+    }
     this.puzzle.update(dt, this.reflectors.getBeams());
 
     if (this.puzzle.solved && !this.levelCleared) {
@@ -115,7 +144,7 @@ export class PlayState {
 
     this.puzzle.render(ctx, this.time);
     this.reflectors.render(ctx);
-    this.resinDroplets.render(ctx);
+    this.resinDroplets.render(ctx, this.puzzle, this.reflectors);
     this.particles.render(ctx, this.time);
 
     ctx.fillStyle = 'rgba(254, 243, 199, 0.88)';
@@ -145,6 +174,13 @@ export class PlayState {
       ctx.textAlign = 'center';
       const nextLabel = this.level === 1 ? 'Press Space / Enter for Level 2' : 'All Levels Complete! Press Space to Replay';
       ctx.fillText(`LEVEL ${this.level} COMPLETE!  ${nextLabel}`, width / 2, 54);
+    }
+
+    if (this.resinDroplets.warningText) {
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(this.resinDroplets.warningText, width / 2, 76);
     }
 
     this.tutorial.render(ctx, width, canvas.height);

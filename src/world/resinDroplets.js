@@ -11,8 +11,24 @@ export class ResinDropletManager {
     this.droplets = [];
     this.impacts = [];
     this.puddles = [];
+    this.hardenedRings = new Set();
+    this.hardenedReflectors = new Set();
+    this.warningText = '';
+    this.warningTimer = 0;
     this.spawnTimer = 0;
-    this.spawnInterval = 1.1;
+    this.spawnInterval = 2.2;
+  }
+
+  clearHardened() {
+    this.hardenedRings.clear();
+    this.hardenedReflectors.clear();
+    this.warningText = '';
+    this.warningTimer = 0;
+  }
+
+  triggerWarning(msg) {
+    this.warningText = msg;
+    this.warningTimer = 2.0;
   }
 
   _spawnDroplet() {
@@ -46,7 +62,12 @@ export class ResinDropletManager {
     }
   }
 
-  update(dt) {
+  update(dt, puzzle, reflectors) {
+    if (this.warningTimer > 0) {
+      this.warningTimer = Math.max(0, this.warningTimer - dt);
+      if (this.warningTimer === 0) this.warningText = '';
+    }
+
     this.spawnTimer += dt;
     if (this.spawnTimer >= this.spawnInterval) {
       this.spawnTimer = 0;
@@ -59,8 +80,43 @@ export class ResinDropletManager {
       d.vy += gravity * dt;
       d.y += d.vy * dt;
 
-      if (d.y >= this.floorY) {
+      let hit = false;
+
+      // Check collision with parabolic reflectors
+      if (reflectors) {
+        for (let rIdx = 0; rIdx < reflectors.reflectors.length; rIdx++) {
+          const r = reflectors.reflectors[rIdx];
+          if (Math.hypot(d.x - r.x, d.y - r.y) <= r.radius + 6) {
+            this.hardenedReflectors.add(rIdx);
+            this._createImpact(d.x, d.y);
+            this.triggerWarning('WARNING: Hardened resin obstructed a reflector! Press C to clear.');
+            hit = true;
+            break;
+          }
+        }
+      }
+
+      // Check collision with puzzle rings
+      if (!hit && puzzle) {
+        const dist = Math.hypot(d.x - puzzle.cx, d.y - puzzle.cy);
+        for (let ringIdx = 0; ringIdx < puzzle.rings.length; ringIdx++) {
+          const ring = puzzle.rings[ringIdx];
+          if (Math.abs(dist - ring.radius) <= ring.thickness / 2) {
+            this.hardenedRings.add(ringIdx);
+            this._createImpact(d.x, d.y);
+            this.triggerWarning('WARNING: Hardened resin obstructed a puzzle ring! Press C to clear.');
+            hit = true;
+            break;
+          }
+        }
+      }
+
+      if (!hit && d.y >= this.floorY) {
         this._createImpact(d.x, this.floorY);
+        hit = true;
+      }
+
+      if (hit) {
         this.droplets.splice(i, 1);
       }
     }
@@ -83,8 +139,38 @@ export class ResinDropletManager {
     }
   }
 
-  render(ctx) {
+  render(ctx, puzzle, reflectors) {
     ctx.save();
+
+    // Hardened resin visual feedback on obstructed rings
+    if (puzzle) {
+      for (const ringIdx of this.hardenedRings) {
+        const ring = puzzle.rings[ringIdx];
+        if (!ring) continue;
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+        ctx.lineWidth = 6;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.arc(puzzle.cx, puzzle.cy, ring.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Hardened resin visual feedback on obstructed reflectors
+    if (reflectors) {
+      for (const rIdx of this.hardenedReflectors) {
+        const r = reflectors.reflectors[rIdx];
+        if (!r) continue;
+        ctx.fillStyle = 'rgba(217, 119, 6, 0.55)';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius + 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
 
     // Glowing amber resin puddles on the cavern floor
     for (const p of this.puddles) {

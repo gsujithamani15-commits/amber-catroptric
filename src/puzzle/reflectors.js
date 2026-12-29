@@ -11,6 +11,8 @@ export class ParabolicReflectorManager {
       {
         x: 245,
         y: 165,
+        sourceX: 245,
+        sourceY: 0,
         radius: 34,
         angle: 0.55,
         targetAngle: 0.55,
@@ -20,20 +22,13 @@ export class ParabolicReflectorManager {
       {
         x: 715,
         y: 165,
+        sourceX: 760,
+        sourceY: 0,
         radius: 34,
         angle: Math.PI - 0.55,
         targetAngle: Math.PI - 0.55,
         minAngle: Math.PI - 1.45,
         maxAngle: Math.PI + 0.25,
-      },
-      {
-        x: 480,
-        y: 465,
-        radius: 36,
-        angle: -Math.PI / 2,
-        targetAngle: -Math.PI / 2,
-        minAngle: -Math.PI * 0.85,
-        maxAngle: -Math.PI * 0.15,
       },
     ];
 
@@ -117,10 +112,22 @@ export class ParabolicReflectorManager {
   }
 
   render(ctx) {
-    // Reflected sunlight beams
+    // Incoming sunlight beams from cavern ceiling openings + reflected beams
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     for (const r of this.reflectors) {
+      // Incoming beam
+      const inGrad = ctx.createLinearGradient(r.sourceX, r.sourceY, r.x, r.y);
+      inGrad.addColorStop(0, 'rgba(255, 251, 235, 0.55)');
+      inGrad.addColorStop(1, 'rgba(254, 240, 138, 0.75)');
+      ctx.strokeStyle = inGrad;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(r.sourceX, r.sourceY);
+      ctx.lineTo(r.x, r.y);
+      ctx.stroke();
+
+      // Reflected beam
       const bx = r.x + Math.cos(r.angle) * 520;
       const by = r.y + Math.sin(r.angle) * 520;
       const grad = ctx.createLinearGradient(r.x, r.y, bx, by);

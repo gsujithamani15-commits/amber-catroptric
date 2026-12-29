@@ -68,11 +68,11 @@ export class PlayState {
     this.reflectors.render(ctx);
     this.particles.render(ctx, this.time);
 
-    ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.88)';
     ctx.font = '14px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(
-      'Drag reflectors (or Tab + A/D / Arrows) • Click rings (1/2/3) • R Reset',
+      'Intro Catoptric Puzzle: Tilt the 2 reflectors (drag or Tab + A/D) to focus sunbeams into both receivers',
       18,
       28
     );

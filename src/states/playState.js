@@ -5,6 +5,7 @@ import { ParabolicReflectorManager } from '../puzzle/reflectors.js';
 import { TutorialGuide } from '../puzzle/tutorialGuide.js';
 import { ResinDropletManager } from '../world/resinDroplets.js';
 import { SoundManager } from '../audio/soundManager.js';
+import { AchievementManager } from '../puzzle/achievements.js';
 
 export class PlayState {
   constructor() {
@@ -21,6 +22,7 @@ export class PlayState {
     this.tutorial = null;
     this.resinDroplets = null;
     this.sound = new SoundManager();
+    this.achievements = new AchievementManager();
     this.prevChargedCount = 0;
     this.prevImpactCount = 0;
     this.bonusAwarded = false;
@@ -87,6 +89,7 @@ export class PlayState {
     }
     this.particles.update(dt, this.time);
     this.resinDroplets.update(dt, this.puzzle, this.reflectors);
+    this.achievements.update(dt);
 
     if (input.isKeyPressed('KeyM')) {
       this.sound.toggleMute();
@@ -210,7 +213,7 @@ export class PlayState {
 
     if (this.puzzle.hiddenNode && this.puzzle.hiddenNode.unlocked && !this.bonusAwarded) {
       this.bonusAwarded = true;
-      this.score += 300;
+      this.score += 300 + this.achievements.unlock('hidden_seeker');
       this.sound.playCrystalSparkle();
       this.resinDroplets.triggerWarning('HIDDEN PATH UNLOCKED! +300 BONUS');
     }
@@ -220,11 +223,16 @@ export class PlayState {
       const timeBonus = Math.max(0, Math.round((60 - this.levelTime) * 10));
       const efficiencyBonus = Math.max(0, (12 - this.moves) * 25);
       this.score += this.level * 500 + timeBonus + efficiencyBonus;
-      this.sound.playVictory();
-      this.tutorial.onPuzzleSolved();
+      this.score += this.achievements.unlock('first_light');
+      if (this.moves <= 6) {
+        this.score += this.achievements.unlock('gear_master');
+      }
       if (this.level === 3) {
+        this.score += this.achievements.unlock('amber_champion');
         this.finalVictory = true;
       }
+      this.sound.playVictory();
+      this.tutorial.onPuzzleSolved();
     }
 
     if (this.levelCleared && !this.finalVictory && (input.isKeyPressed('Space') || input.isKeyPressed('Enter'))) {
@@ -300,7 +308,7 @@ export class PlayState {
     ctx.font = 'bold 14px system-ui, sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(
-      `Level ${this.level}  •  Score: ${this.score}  •  Time: ${this.levelTime.toFixed(1)}s  •  Receivers: ${charged} / ${total}  •  [M] Sound: ${this.sound.muted ? 'OFF' : 'ON'}`,
+      `Level ${this.level}  •  Score: ${this.score}  •  Badges: ${this.achievements.getUnlockedCount()}/${this.achievements.badges.length}  •  Time: ${this.levelTime.toFixed(1)}s  •  Receivers: ${charged} / ${total}  •  [M] Sound: ${this.sound.muted ? 'OFF' : 'ON'}`,
       width - 18,
       28
     );
@@ -335,6 +343,7 @@ export class PlayState {
       ctx.fillText(this.resinDroplets.warningText, width / 2, 76);
     }
 
+    this.achievements.renderToast(ctx, width);
     this.tutorial.render(ctx, width, canvas.height);
 
     if (this.paused) {

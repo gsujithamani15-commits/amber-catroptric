@@ -3,6 +3,7 @@ import { ParticleSystem } from '../world/particles.js';
 import { AmberPuzzle } from '../puzzle/amberPuzzle.js';
 import { ParabolicReflectorManager } from '../puzzle/reflectors.js';
 import { TutorialGuide } from '../puzzle/tutorialGuide.js';
+import { ResinDropletManager } from '../world/resinDroplets.js';
 
 export class PlayState {
   constructor() {
@@ -15,6 +16,7 @@ export class PlayState {
     this.puzzle = null;
     this.reflectors = null;
     this.tutorial = null;
+    this.resinDroplets = null;
   }
 
   enter({ canvas }) {
@@ -26,11 +28,13 @@ export class PlayState {
     this.puzzle = new AmberPuzzle(canvas.width / 2, canvas.height / 2 + 8);
     this.reflectors = new ParabolicReflectorManager();
     this.tutorial = new TutorialGuide();
+    this.resinDroplets = new ResinDropletManager(canvas.width, canvas.height);
   }
 
   update(dt, { input, stateManager }) {
     this.time += dt;
     this.particles.update(dt, this.time);
+    this.resinDroplets.update(dt);
 
     if (input.isKeyPressed('Escape')) {
       stateManager.change('menu');
@@ -111,6 +115,7 @@ export class PlayState {
 
     this.puzzle.render(ctx, this.time);
     this.reflectors.render(ctx);
+    this.resinDroplets.render(ctx);
     this.particles.render(ctx, this.time);
 
     ctx.fillStyle = 'rgba(254, 243, 199, 0.88)';
